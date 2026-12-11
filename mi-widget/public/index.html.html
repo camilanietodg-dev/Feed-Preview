@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Feed Preview · Aprobación de contenido</title>
+<meta name="claude:search" content="Widget para incrustar en Notion que simula el perfil de Instagram con bio, historias destacadas y cuadrícula de posts. Cada post tiene estado, descripción y comentarios, y el cliente puede aprobarlo o pedir cambios. Similar a un Instagram grid preview widget; los datos se importan desde la base de datos de Notion.">
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#737373;--line:#e4e4e7;--card:#f4f4f5;--acc:#4f46e5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101012;--fg:#f4f4f5;--mut:#9a9aa3;--line:#2a2a2f;--card:#1a1a1e;--acc:#818cf8}}
+:root[data-theme=dark]{--bg:#101012;--fg:#f4f4f5;--mut:#9a9aa3;--line:#2a2a2f;--card:#1a1a1e;--acc:#818cf8}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:16px}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px}
+.btn.p{background:var(--acc);color:#fff;border-color:var(--acc)}.btn.ok{background:#16a34a;color:#fff;border-color:#16a34a}.btn.no{background:#dc2626;color:#fff;border-color:#dc2626}
+.top{display:flex;gap:18px;align-items:center}
+.av{width:84px;height:84px;border-radius:50%;padding:3px;background:linear-gradient(45deg,#f59e0b,#ec4899,#8b5cf6);flex:none}
+.av div{width:100%;height:100%;border-radius:50%;background:var(--card);border:3px solid var(--bg);display:grid;place-items:center;font-size:34px;overflow:hidden}
+.stats{display:flex;gap:18px;text-align:center;flex:1;justify-content:space-around}.stats b{display:block;font-size:16px}.stats span{color:var(--mut);font-size:12px}
+.user{font-weight:600;font-size:16px;display:flex;justify-content:space-between;align-items:center;margin:14px 0 2px}
+.bio{white-space:pre-wrap;margin:0 0 12px}
+.hl{display:flex;gap:14px;overflow-x:auto;padding:4px 0 12px}
+.hl div{text-align:center;flex:none;width:64px;font-size:11px}
+.hl i{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;border:2px solid var(--line);font-style:normal;font-size:24px;margin-bottom:3px;background:var(--card)}
+.tabs{display:flex;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;padding:10px;color:var(--mut);border-bottom:2px solid transparent}
+.tabs button.on{color:var(--fg);border-color:var(--fg)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0}.chip{flex:none;border:1px solid var(--line);background:none;border-radius:99px;padding:3px 10px;font-size:12px}.chip.on{background:var(--fg);color:var(--bg)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.cell{position:relative;aspect-ratio:4/5;border:0;padding:8px;background-size:cover;background-position:center;color:#fff;text-align:left;display:flex;align-items:flex-end;font-size:12px;font-weight:600;overflow:hidden;text-shadow:0 1px 3px #0008}
+.cell .b{position:absolute;top:6px;left:6px;width:12px;height:12px;border-radius:50%;border:2px solid #fff}
+.cell .t{position:absolute;top:4px;right:6px;font-size:13px}
+.list .row{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center;cursor:pointer}.list .row i{width:48px;height:60px;border-radius:6px;flex:none;background-size:cover}
+.mut{color:var(--mut);font-size:12px}
+.modal{position:fixed;inset:0;background:#000a;display:none;z-index:20;overflow:auto}.modal.open{display:block}
+.sheet{background:var(--bg);max-width:520px;margin:0 auto;min-height:100%;padding:14px 16px calc(24px + env(safe-area-inset-bottom,0px))}
+.sheet .hd{display:flex;justify-content:space-between;align-items:center;padding-top:env(safe-area-inset-top,0px)}
+.big{aspect-ratio:4/5;width:100%;border-radius:10px;background-size:cover;background-position:center;display:flex;align-items:flex-end;padding:14px;color:#fff;font-weight:700;font-size:20px;margin:10px 0;text-shadow:0 1px 4px #0008}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;color:#fff;font-size:12px}
+.cm{background:var(--card);border-radius:10px;padding:8px 10px;margin:6px 0}.cm.cl{border-left:3px solid #f59e0b}
+textarea,input{width:100%;font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+label{display:block;margin:10px 0 3px;font-size:12px;color:var(--mut)}
+.act{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}.act .btn{flex:1}
+.hide{display:none!important}
+</style></head><body>
+<div class="wrap" id="app"></div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<script>
+const ST=[["Borrador","#9ca3af"],["En revisión","#f59e0b"],["Cambios solicitados","#ef4444"],["Aprobado","#22c55e"],["Publicado","#3b82f6"]];
+const COL=Object.fromEntries(ST);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DEF={profile:{user:"tumarca",name:"Tu Marca | Estudio",bio:"✨ Contenido que conecta\n📍 Buenos Aires\n👇 Reservá tu llamada",followers:"12,4 mil",following:"318",hl:"🛍️ Productos\n⭐ Reseñas\n🎬 Detrás\n💡 Tips\n📅 Eventos"},
+posts:[
+["Lanzamiento colección","Aprobado","2026-12-14","Reel","Presentamos la nueva colección de verano ☀️\n\n¿Cuál es tu favorita? #verano"],
+["Carrusel: 5 tips","En revisión","2026-12-16","Carrusel","5 tips para organizar tu contenido semanal.\nGuardalo para después 📌"],
+["Detrás de escena","Cambios solicitados","2026-12-18","Foto","Un día en el estudio 🎥"],
+["Reseña de cliente","Borrador","2026-12-20","Foto","“Superó mis expectativas”. Gracias por confiar ❤️"],
+["Promo Navidad","En revisión","2026-12-22","Foto","Hasta el 24, 20% OFF en todo el catálogo 🎄"],
+["Equipo","Publicado","2026-12-08","Foto","Conocé a quienes hacen que todo suceda 👋"],
+["Tutorial rápido","Aprobado","2026-12-10","Reel","Paso a paso en 30 segundos ⏱️"],
+["Frase de la semana","Publicado","2026-12-04","Foto","Constancia &gt; motivación 💪".replace("&gt;",">")],
+["Sorteo fin de año","Borrador","2026-12-28","Carrusel","Participá y ganá un pack completo 🎁"]]};
+let S,mode="agente",tab="grid",flt="Todos",sheet=null;
+const H=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7);
+function seed(){return{profile:{...DEF.profile},posts:DEF.posts.map((p,i)=>({id:"p"+i,title:p[0],status:p[1],date:p[2],type:p[3],caption:p[4],img:"",pin:i==0,comments:i==2?[{by:"Cliente",t:"Cambiar la foto, no se ve el producto.",d:"2026-12-09"}]:[]}))}}
+function load(){try{const r=localStorage.getItem("feedpv");if(r)return JSON.parse(r)}catch(e){}return seed()}
+function save(){try{localStorage.setItem("feedpv",JSON.stringify(S))}catch(e){alert("No se pudo guardar (almacenamiento lleno o bloqueado). Exportá los cambios.")}}
+function bg(p){return p.img?`background-image:url(${p.img})`:`background-image:linear-gradient(135deg,hsl(${H(p.title)} 70% 55%),hsl(${(H(p.title)+60)%360} 70% 40%))`}
+function sorted(){return[...S.posts].sort((a,b)=>(b.pin-a.pin)||(b.date||"").localeCompare(a.date||""))}
+function render(){
+ const P=S.profile,cl=mode=="cliente",posts=sorted(),vis=posts.filter(p=>flt=="Todos"||p.status==flt);
+ const hl=P.hl.split("\n").filter(Boolean).map(l=>{const m=l.match(/^(\S+)\s*(.*)$/);return`<div><i>${esc(m[1])}</i>${esc(m[2])}</div>`}).join("");
+ const pend=S.posts.filter(p=>p.status=="En revisión").length;
+ $("#app").innerHTML=`
+ <div class="top"><div class="av"><div>${esc(P.name[0]||"📸")}</div></div><div class="stats"><div><b>${S.posts.length}</b><span>posts</span></div><div><b>${esc(P.followers)}</b><span>seguidores</span></div><div><b>${esc(P.following)}</b><span>seguidos</span></div></div></div>
+ <div class="user"><span>@${esc(P.user)}</span>${cl?"":'<button class="btn" id="cfg">⚙️ Ajustes</button>'}</div>
+ <div style="font-weight:600">${esc(P.name)}</div><p class="bio">${esc(P.bio)}</p>
+ <div class="hl">${hl}</div>
+ ${cl&&pend?`<div class="cm cl">👋 Tenés <b>${pend}</b> publicación${pend>1?"es":""} pendiente${pend>1?"s":""} de revisión.</div>`:""}
+ <div class="tabs"><button data-t="grid" class="${tab=="grid"?"on":""}">▦ Feed</button><button data-t="list" class="${tab=="list"?"on":""}">☰ Revisión</button></div>
+ <div class="chips">${["Todos",...ST.map(s=>s[0])].map(s=>`<button class="chip ${flt==s?"on":""}" data-f="${s}">${s!="Todos"?`<span class="dot" style="background:${COL[s]}"></span>`:""}${s}</button>`).join("")}</div>
+ ${tab=="grid"?`<div class="grid">${vis.map(p=>`<button class="cell" data-id="${p.id}" style="${bg(p)}"><span class="b" style="background:${COL[p.status]||"#999"}"></span><span class="t">${p.pin?"📌":p.type=="Reel"?"▶":p.type=="Carrusel"?"❐":""}</span>${p.img?"":esc(p.title)}</button>`).join("")}</div>`
+ :`<div class="list">${vis.map(p=>`<div class="row" data-id="${p.id}"><i style="${bg(p)}"></i><div style="flex:1"><b>${esc(p.title)}</b><div class="mut">${esc(p.date)} · ${esc(p.type)} · 💬 ${p.comments.length}</div></div><span class="pill" style="background:${COL[p.status]||"#999"}">${esc(p.status)}</span></div>`).join("")}</div>`}
+ ${vis.length?"":'<p class="mut" style="text-align:center;padding:30px">Sin publicaciones en este estado.</p>'}`;
+ document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+ document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{flt=b.dataset.f;render()});
+ document.querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>openPost(b.dataset.id));
+ const c=$("#cfg");if(c)c.onclick=openCfg;
+}
+function show(html){$("#sheet").innerHTML=html;$("#modal").classList.add("open")}
+function closeM(){$("#modal").classList.remove("open");sheet=null}
+function openPost(id){
+ sheet=id;const p=S.posts.find(x=>x.id==id),cl=mode=="cliente";
+ show(`<div class="hd"><b>${esc(p.type)} · ${esc(p.date)}</b><button class="btn" id="x">✕</button></div>
+ <div class="big" style="${bg(p)}">${p.img?"":esc(p.title)}</div>
+ <span class="pill" style="background:${COL[p.status]||"#999"}">${esc(p.status)}</span>
+ <h3 style="margin:8px 0 4px">${esc(p.title)}</h3><div style="white-space:pre-wrap">${esc(p.caption)}</div>
+ <h4 style="margin:18px 0 4px">Comentarios</h4>
+ ${p.comments.map(c=>`<div class="cm ${c.by=="Cliente"?"cl":""}"><b>${esc(c.by)}</b> <span class="mut">${esc(c.d)}</span><br>${esc(c.t)}</div>`).join("")||'<p class="mut">Aún no hay comentarios.</p>'}
+ <textarea id="cmt" rows="2" placeholder="${cl?"Escribí tus comentarios o cambios…":"Responder al cliente…"}"></textarea>
+ <div class="act"><button class="btn" id="send">Comentar</button>
+ ${cl?'<button class="btn no" id="chg">Solicitar cambios</button><button class="btn ok" id="apr">✓ Aprobar</button>':'<button class="btn p" id="rev">Enviar a revisión</button>'}</div>
+ ${cl?"":`<label>Imagen (se guarda reducida en este navegador)</label><input type="file" id="img" accept="image/*">
+ <label>Estado</label><select id="st" style="width:100%;padding:8px;border-radius:8px;background:var(--card);color:var(--fg);border:1px solid var(--line)">${ST.map(s=>`<option ${s[0]==p.status?"selected":""}>${s[0]}</option>`).join("")}</select>
+ <div class="act"><button class="btn" id="pin">${p.pin?"Desfijar":"📌 Fijar"}</button><button class="btn no" id="del">Eliminar</button></div>`}`);
+ $("#x").onclick=closeM;
+ const add=(st)=>{const t=$("#cmt").value.trim();if(t)p.comments.push({by:cl?"Cliente":"Agencia",t,d:new Date().toISOString().slice(0,10)});if(st)p.status=st;save();render();openPost(id)};
+ $("#send").onclick=()=>{if($("#cmt").value.trim())add()};
+ if(cl){$("#apr").onclick=()=>add("Aprobado");$("#chg").onclick=()=>{if(!$("#cmt").value.trim()){$("#cmt").placeholder="Contanos qué cambiar antes de enviar";$("#cmt").focus();return}add("Cambios solicitados")}}
+ else{$("#rev").onclick=()=>add("En revisión");$("#st").onchange=e=>{p.status=e.target.value;save();render();openPost(id)};
+  $("#pin").onclick=()=>{p.pin=!p.pin;save();render();openPost(id)};$("#del").onclick=()=>{S.posts=S.posts.filter(x=>x.id!=id);save();render();closeM()};
+  $("#img").onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,640/im.width),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);p.img=c.toDataURL("image/jpeg",.78);save();render();openPost(id)};im.src=URL.createObjectURL(f)}}
+}
+function openCfg(){
+ const P=S.profile;
+ show(`<div class="hd"><b>Ajustes</b><button class="btn" id="x">✕</button></div>
+ <label>Usuario</label><input id="u" value="${esc(P.user)}"><label>Nombre</label><input id="n" value="${esc(P.name)}">
+ <label>Bio</label><textarea id="b" rows="3">${esc(P.bio)}</textarea>
+ <label>Seguidores / seguidos</label><div style="display:flex;gap:8px"><input id="f1" value="${esc(P.followers)}"><input id="f2" value="${esc(P.following)}"></div>
+ <label>Historias destacadas (una por línea: emoji + nombre)</label><textarea id="h" rows="5">${esc(P.hl)}</textarea>
+ <div class="act"><button class="btn p" id="sp">Guardar perfil</button></div>
+ <h4 style="margin:18px 0 4px">Vincular base de datos de Notion</h4>
+ <p class="mut">En tu base: ⋯ → Exportar → CSV, abrí el archivo y pegá su contenido (o subilo). Se detectan las columnas Nombre, Estado, Fecha, Tipo, Descripción/Caption y Comentarios. Al reimportar, se actualizan los posts con el mismo nombre.</p>
+ <input type="file" id="csvf" accept=".csv,text/csv"><textarea id="csv" rows="4" placeholder="Nombre,Estado,Fecha,Tipo,Descripción&#10;Mi post,En revisión,2026-12-20,Reel,Texto…" style="margin-top:6px"></textarea>
+ <div class="act"><button class="btn p" id="imp">Importar</button><button class="btn" id="exp">Exportar cambios (CSV)</button></div>
+ <textarea id="out" rows="4" class="hide" readonly></textarea>
+ <p class="mut">Link para tus clientes: añadí <b>#cliente</b> al final de la URL del embed (oculta los ajustes y muestra Aprobar / Solicitar cambios).</p>
+ <div class="act"><button class="btn" id="np">+ Nuevo post</button><button class="btn no" id="rs">Restablecer demo</button></div>`);
+ $("#x").onclick=closeM;
+ $("#sp").onclick=()=>{S.profile={user:$("#u").value,name:$("#n").value,bio:$("#b").value,followers:$("#f1").value,following:$("#f2").value,hl:$("#h").value};save();render();closeM()};
+ $("#csvf").onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>$("#csv").value=t)};
+ $("#imp").onclick=()=>{const n=importCsv($("#csv").value);if(n<0)alert("No se reconoció el CSV. Revisá que tenga una columna Nombre.");else{save();render();closeM();alert(n+" posts sincronizados.")}};
+ $("#exp").onclick=()=>{const q=v=>'"'+String(v||"").replace(/"/g,'""')+'"';const t="Nombre,Estado,Fecha,Tipo,Descripción,Comentarios\n"+S.posts.map(p=>[p.title,p.status,p.date,p.type,p.caption,p.comments.map(c=>c.by+": "+c.t).join(" | ")].map(q).join(",")).join("\n");const o=$("#out");o.value=t;o.classList.remove("hide");o.select();try{navigator.clipboard.writeText(t)}catch(e){}};
+ $("#np").onclick=()=>{const t=prompt("Título del post");if(t){S.posts.push({id:"p"+Date.now(),title:t,status:"Borrador",date:new Date().toISOString().slice(0,10),type:"Foto",caption:"",img:"",pin:false,comments:[]});save();render();closeM()}};
+ $("#rs").onclick=()=>{if(confirm("¿Restablecer todo a los datos de ejemplo?")){S=seed();save();render();closeM()}};
+}
+function parseCsv(t){const r=[];let row=[],f="",q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==","){row.push(f);f=""}else if(c=="\n"||c=="\r"){if(c=="\r"&&t[i+1]=="\n")i++;row.push(f);f="";r.push(row);row=[]}else f+=c}if(f||row.length){row.push(f);r.push(row)}return r.filter(x=>x.some(y=>y.trim()))}
+function importCsv(t){
+ const r=parseCsv(t.replace(/^\uFEFF/,""));if(r.length<2)return-1;
+ const h=r[0].map(x=>x.trim().toLowerCase()),ix=re=>h.findIndex(x=>re.test(x));
+ const c={t:ix(/^(nombre|name|título|titulo|title)/),s:ix(/estado|status/),d:ix(/fecha|date/),k:ix(/tipo|type|formato/),c:ix(/descrip|caption|copy/),m:ix(/comentario|comment|notas/)};
+ if(c.t<0)return-1;let n=0;
+ r.slice(1).forEach(x=>{const title=(x[c.t]||"").trim();if(!title)return;
+  let p=S.posts.find(q=>q.title==title);if(!p){p={id:"p"+Date.now()+n,title,status:"Borrador",date:"",type:"Foto",caption:"",img:"",pin:false,comments:[]};S.posts.push(p)}
+  if(c.s>=0&&x[c.s])p.status=(ST.find(s=>s[0].toLowerCase()==x[c.s].trim().toLowerCase())||[x[c.s].trim()])[0];
+  if(c.d>=0&&x[c.d])p.date=(x[c.d].match(/\d{4}-\d{2}-\d{2}/)||[x[c.d]])[0];
+  if(c.k>=0&&x[c.k])p.type=x[c.k];if(c.c>=0)p.caption=x[c.c]||"";
+  if(c.m>=0&&x[c.m]&&!p.comments.some(m=>m.t==x[c.m]))p.comments.push({by:"Notion",t:x[c.m],d:new Date().toISOString().slice(0,10)});n++});
+ return n}
+function route(){mode=location.hash=="#cliente"?"cliente":"agente";render()}
+S=load();addEventListener("hashchange",route);route();
+</script></body></html>
